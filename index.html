@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>秦楓 × 江澈：雲紋追月</title>
+<meta name="description" content="以黑白金狼秦楓與白金狐狸江澈為主角的單檔小遊戲：收集金雲紋令牌、揮刀斬碎暗影符。">
+<style>
+  :root{
+    --ink:#17181c; --moon:#f5f2ea; --snow:#faf7f0; --gold:#c9a227;
+    --bright:#d4af37; --deep:#9a7418; --night:#0d1020; --panel:rgba(16,18,32,.82);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0; background:radial-gradient(1200px 700px at 50% -10%, #2a2f52 0%, var(--night) 55%, #070812 100%);
+    color:var(--moon); font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif; min-height:100%}
+  .wrap{max-width:1020px; margin:0 auto; padding:18px 14px 28px}
+  header{text-align:center; margin:4px 0 12px}
+  h1{margin:0; font-size:clamp(26px,5vw,42px); letter-spacing:.06em; font-weight:800}
+  h1 .gold{color:var(--bright)}
+  .sub{margin:6px 0 0; color:#cfd2e6; font-size:14px}
+  .hud{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:12px 0}
+  .chip{background:var(--panel); border:1px solid rgba(212,175,55,.45); border-radius:999px;
+    padding:7px 14px; font-size:15px; font-variant-numeric:tabular-nums}
+  .chip b{color:var(--bright)}
+  .stage{position:relative; border:2px solid rgba(212,175,55,.55); border-radius:18px; overflow:hidden;
+    box-shadow:0 18px 50px rgba(0,0,0,.55), 0 0 0 6px rgba(201,162,39,.08); background:#10142a}
+  canvas{display:block; width:100%; height:auto; aspect-ratio:16/9; touch-action:none}
+  .overlay{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; text-align:center; padding:20px; background:linear-gradient(180deg, rgba(7,8,18,.35), rgba(7,8,18,.78))}
+  .overlay.hidden{display:none}
+  .overlay h2{margin:0; font-size:clamp(22px,4.5vw,34px); letter-spacing:.05em}
+  .overlay p{margin:0; max-width:560px; line-height:1.7; color:#e8e6da; font-size:15px}
+  .btn{appearance:none; border:1px solid var(--bright); cursor:pointer; border-radius:999px;
+    padding:12px 30px; font-size:17px; font-weight:700; letter-spacing:.08em;
+    background:linear-gradient(180deg,#e6c65c,#c9a227); color:#241b02;
+    box-shadow:0 6px 18px rgba(201,162,39,.35)}
+  .btn:active{transform:translateY(1px)}
+  .controls{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:12px}
+  .small{appearance:none; cursor:pointer; border-radius:999px; padding:8px 18px; font-size:14px;
+    background:rgba(250,247,240,.08); color:var(--moon); border:1px solid rgba(245,242,234,.35)}
+  .small:hover{border-color:var(--bright); color:var(--bright)}
+  .touch{display:none; justify-content:space-between; align-items:center; margin-top:14px; gap:10px}
+  .touch .group{display:flex; gap:10px}
+  .tbtn{width:64px; height:64px; border-radius:50%; border:1px solid rgba(212,175,55,.6);
+    background:rgba(16,18,32,.75); color:var(--moon); font-size:24px; touch-action:none; user-select:none}
+  .tbtn:active{background:rgba(201,162,39,.45)}
+  @media (pointer:coarse){ .touch{display:flex} }
+  .howto{margin:18px auto 0; max-width:760px; background:var(--panel); border:1px solid rgba(212,175,55,.35);
+    border-radius:14px; padding:14px 18px; line-height:1.8; font-size:14.5px; color:#e8e6da}
+  .howto b{color:var(--bright)}
+  footer{text-align:center; color:#9aa0bd; font-size:12.5px; margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>秦楓 <span class="gold">×</span> 江澈：雲紋追月</h1>
+    <p class="sub">黑白金狼與白金狐狸的江湖夜行 — 收集金雲紋令牌，斬碎暗影符</p>
+  </header>
+
+  <div class="hud" aria-live="polite">
+    <span class="chip">分數 <b id="score">0</b></span>
+    <span class="chip">時間 <b id="time">75</b> 秒</span>
+    <span class="chip">生命 <b id="lives">♥♥♥</b></span>
+    <span class="chip">連擊 <b id="combo">×0</b></span>
+    <span class="chip">最高分 <b id="best">0</b></span>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="960" height="540" aria-label="秦楓與江澈雲紋追月遊戲畫面"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">月下雲紋，雙俠夜行</h2>
+      <p id="ovText">你操控黑袍的秦楓，江澈會跟在身後。在 75 秒內收集金雲紋令牌與桂花糕，
+        揮刀斬碎飛來的暗影符；被暗影符碰到會失去一顆心。</p>
+      <button class="btn" id="startBtn">開始遊戲</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="small" id="pauseBtn">⏸ 暫停</button>
+    <button class="small" id="restartBtn">↻ 重新開始</button>
+    <button class="small" id="soundBtn">🔊 音效開</button>
+  </div>
+
+  <div class="touch" aria-hidden="false">
+    <div class="group">
+      <button class="tbtn" id="tLeft" aria-label="向左">◀</button>
+      <button class="tbtn" id="tRight" aria-label="向右">▶</button>
+    </div>
+    <div class="group">
+      <button class="tbtn" id="tSlash" aria-label="揮刀">⚔</button>
+      <button class="tbtn" id="tJump" aria-label="跳躍">▲</button>
+    </div>
+  </div>
+
+  <div class="howto">
+    <b>玩法</b>：移動秦楓收集 <b>金雲紋令牌（+10）</b> 與 <b>桂花糕（+50）</b>，連續收集可累積連擊加分；
+    暗影符飛來時揮刀斬碎（+30），直接碰到會扣一顆心並中斷連擊。75 秒結束或生命歸零時結算評級。
+    <br><b>鍵盤</b>：← → 或 A / D 移動，↑ / W / 空白鍵跳躍，J / X / Enter 揮刀，P 暫停。
+    <b>手機</b>：使用畫面下方的左右、跳躍與揮刀按鈕。
+  </div>
+
+  <footer>秦楓（黑白金狼）× 江澈（白金狐狸）・ 單一 HTML 檔案即可遊玩</footer>
+</div>
+
+<script>
+"use strict";
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const W = 960, H = 540, GROUND = 472;
+
+const el = id => document.getElementById(id);
+const hud = { score: el("score"), time: el("time"), lives: el("lives"), combo: el("combo"), best: el("best") };
+const overlay = el("overlay"), ovTitle = el("ovTitle"), ovText = el("ovText"), startBtn = el("startBtn");
+
+const platforms = [
+  { x: 80,  y: 392, w: 180 },
+  { x: 390, y: 330, w: 180 },
+  { x: 700, y: 392, w: 180 },
+  { x: 235, y: 238, w: 155 },
+  { x: 570, y: 238, w: 155 },
+  { x: 405, y: 152, w: 150 }
+];
+
+const stars = Array.from({ length: 110 }, (_, i) => ({
+  x: (i * 173.3) % W, y: (i * 97.7) % 300, r: (i % 3) * 0.6 + 0.7, tw: i * 0.7
+}));
+
+let state = "ready";           // ready | playing | paused | over
+let score, lives, combo, comboTimer, timeLeft, elapsed, shake;
+let items, shadows, particles, floaters, spawnItemT, spawnShadowT;
+let best = Number(localStorage.getItem("yunwen-zhuiyue-best") || 0);
+let soundOn = true, audioCtx = null;
+
+const player = { x: 480, y: GROUND, vx: 0, vy: 0, face: 1, onGround: true,
+                 slashT: 0, slashCd: 0, invT: 0, walkT: 0 };
+const jiang  = { x: 392, y: GROUND, face: 1, bobT: 0 };
+let dialogue = null;           // { who:"qin"|"jiang", text, t }
+
+const lines = {
+  start:  [["jiang", "秦楓，別發呆，跟上。"], ["qin", "……嗯。"]],
+  token:  [["jiang", "哼，還算俐落。"], ["jiang", "這塊令牌，歸我了。"], ["qin", "……給你。"]],
+  cake:   [["jiang", "桂花糕！……分你一半。"], ["qin", "……謝謝。"]],
+  slash:  [["jiang", "刀法不錯嘛。"], ["qin", "……小心。"]],
+  hurt:   [["jiang", "秦楓！沒事吧？"], ["qin", "……沒事。"]],
+  combo:  [["jiang", "別停，我看著你呢。"]]
+};
+let lineQueue = [];
+
+function say(kind) {
+  const pool = lines[kind];
+  if (!pool) return;
+  lineQueue = pool.slice();
+  nextLine();
+}
+function nextLine() {
+  if (!lineQueue.length) { dialogue = null; return; }
+  const [who, text] = lineQueue.shift();
+  dialogue = { who, text, t: 1.7 };
+}
+
+function beep(freq, dur, type, gain) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain || 0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* 音效不可用時忽略 */ }
+}
+
+function reset() {
+  score = 0; lives = 3; combo = 0; comboTimer = 0;
+  timeLeft = 75; elapsed = 0; shake = 0;
+  items = []; shadows = []; particles = []; floaters = [];
+  spawnItemT = 0.2; spawnShadowT = 2.2;
+  Object.assign(player, { x: 480, y: GROUND, vx: 0, vy: 0, face: 1, onGround: true, slashT: 0, slashCd: 0, invT: 0, walkT: 0 });
+  Object.assign(jiang, { x: 392, y: GROUND, face: 1, bobT: 0 });
+  dialogue = null; lineQueue = [];
+  updateHud();
+}
+
+function updateHud() {
+  hud.score.textContent = score;
+  hud.time.textContent = Math.max(0, Math.ceil(timeLeft));
+  hud.lives.textContent = "♥".repeat(Math.max(0, lives)) + "♡".repeat(Math.max(0, 3 - lives));
+  hud.combo.textContent = "×" + combo;
+  hud.best.textContent = best;
+}
+
+function startGame() {
+  reset();
+  state = "playing";
+  overlay.classList.add("hidden");
+  say("start");
+  beep(660, 0.12, "triangle", 0.05);
+}
+
+function endGame() {
+  state = "over";
+  if (score > best) { best = score; localStorage.setItem("yunwen-zhuiyue-best", String(best)); }
+  updateHud();
+  const rank = score >= 900 ? "S・雲紋雙俠" : score >= 650 ? "A・月下俠客"
+             : score >= 400 ? "B・江湖新秀" : score >= 200 ? "C・夜行學徒" : "D・再接再厲";
+  ovTitle.textContent = lives <= 0 ? "暗影散去，夜色將盡" : "月落雲紋，收刀歸鞘";
+  ovText.innerHTML = "本局分數 <b>" + score + "</b>，評級 <b>" + rank + "</b>，最高分 " + best + "。" +
+    "<br>江澈：「哼，下次我可不會等你。」　秦楓：「……嗯，一起。」";
+  startBtn.textContent = "再玩一次";
+  overlay.classList.remove("hidden");
+  beep(523, 0.18, "triangle", 0.06);
+  setTimeout(() => beep(784, 0.22, "triangle", 0.06), 160);
+}
+
+function togglePause() {
+  if (state === "playing") {
+    state = "paused";
+    ovTitle.textContent = "暫停中";
+    ovText.textContent = "江澈抱著手臂等你。準備好就繼續夜行。";
+    startBtn.textContent = "繼續遊戲";
+    overlay.classList.remove("hidden");
+  } else if (state === "paused") {
+    state = "playing";
+    overlay.classList.add("hidden");
+  }
+}
+
+/* ---------- 輸入 ---------- */
+const keys = new Set();
+const virt = { left: false, right: false, jump: false };
+
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (["arrowleft", "arrowright", "arrowup", " ", "a", "d", "w", "j", "x"].includes(k)) e.preventDefault();
+  if (k === "p" || k === "escape") { togglePause(); return; }
+  if ((k === "j" || k === "x" || k === "enter") && !e.repeat) slash();
+  if (k === " " && state !== "playing" && !e.repeat) { startBtn.click(); return; }
+  keys.add(k);
+});
+addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+
+function bindTouch(id, prop, action) {
+  const b = el(id);
+  const on = e => { e.preventDefault(); if (action) action(); else virt[prop] = true; };
+  const off = e => { e.preventDefault(); if (prop) virt[prop] = false; };
+  b.addEventListener("pointerdown", on);
+  b.addEventListener("pointerup", off);
+  b.addEventListener("pointerleave", off);
+  b.addEventListener("pointercancel", off);
+}
+bindTouch("tLeft", "left");
+bindTouch("tRight", "right");
+bindTouch("tJump", "jump");
+bindTouch("tSlash", null, () => slash());
+
+startBtn.addEventListener("click", () => {
+  if (state === "paused") togglePause(); else startGame();
+});
+el("pauseBtn").addEventListener("click", togglePause);
+el("restartBtn").addEventListener("click", startGame);
+el("soundBtn").addEventListener("click", e => {
+  soundOn = !soundOn;
+  e.currentTarget.textContent = soundOn ? "🔊 音效開" : "🔇 音效關";
+});
+
+function slash() {
+  if (state !== "playing" || player.slashCd > 0) return;
+  player.slashT = 0.2; player.slashCd = 0.38;
+  beep(980, 0.08, "sawtooth", 0.025);
+  let hit = false;
+  shadows = shadows.filter(s => {
+    const dx = (s.x - player.x) * player.face;
+    const dy = Math.abs(s.y - (player.y - 52));
+    if (dx > -10 && dx < 118 && dy < 82) {
+      burst(s.x, s.y, "#8f7bff", 16);
+      addScore(30, s.x, s.y - 26, "+30 斬影");
+      hit = true;
+      return false;
+    }
+    return true;
+  });
+  if (hit) { bumpCombo(); if (Math.random() < 0.45) say("slash"); }
+}
+
+function bumpCombo() {
+  combo += 1; comboTimer = 4;
+  if (combo > 0 && combo % 10 === 0) say("combo");
+}
+function addScore(n, x, y, label) {
+  score += n;
+  floaters.push({ x, y, text: label || ("+" + n), t: 1 });
+  updateHud();
+}
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 190;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, t: 0.55, color });
+  }
+}
+
+/* ---------- 生成 ---------- */
+function spawnItem() {
+  const roll = Math.random();
+  const kind = roll < 0.14 ? "cake" : "token";
+  let x, y;
+  if (Math.random() < 0.62) {
+    const p = platforms[Math.floor(Math.random() * platforms.length)];
+    x = p.x + 24 + Math.random() * (p.w - 48);
+    y = p.y - 34;
+  } else {
+    x = 50 + Math.random() * (W - 100);
+    y = GROUND - 44 - Math.random() * 40;
+  }
+  items.push({ kind, x, y, t: 0, life: 7 });
+}
+function spawnShadow() {
+  const fromLeft = Math.random() < 0.5;
+  const speed = 125 + Math.min(120, elapsed * 1.7) + Math.random() * 45;
+  shadows.push({
+    x: fromLeft ? -30 : W + 30,
+    y: 150 + Math.random() * 280,
+    vx: fromLeft ? speed : -speed,
+    phase: Math.random() * Math.PI * 2,
+    r: 21
+  });
+}
+
+/* ---------- 更新 ---------- */
+function update(dt) {
+  elapsed += dt;
+  timeLeft -= dt;
+  if (timeLeft <= 0) { timeLeft = 0; updateHud(); endGame(); return; }
+
+  const left  = keys.has("arrowleft")  || keys.has("a") || virt.left;
+  const right = keys.has("arrowright") || keys.has("d") || virt.right;
+  const jump  = keys.has("arrowup") || keys.has("w") || keys.has(" ") || virt.jump;
+
+  const speed = 345;
+  player.vx = (right ? speed : 0) - (left ? speed : 0);
+  if (player.vx !== 0) { player.face = Math.sign(player.vx); player.walkT += dt * 11; }
+
+  if (jump && player.onGround) {
+    player.vy = -655; player.onGround = false;
+    beep(440, 0.09, "sine", 0.035);
+  }
+  const prevY = player.y;
+  player.vy += 1550 * dt;
+  player.x = Math.max(34, Math.min(W - 34, player.x + player.vx * dt));
+  player.y += player.vy * dt;
+
+  player.onGround = false;
+  if (player.vy >= 0) {
+    for (const p of platforms) {
+      if (player.x > p.x - 8 && player.x < p.x + p.w + 8 && prevY <= p.y + 2 && player.y >= p.y) {
+        player.y = p.y; player.vy = 0; player.onGround = true;
+      }
+    }
+    if (player.y >= GROUND) { player.y = GROUND; player.vy = 0; player.onGround = true; }
+  }
+
+  player.slashT = Math.max(0, player.slashT - dt);
+  player.slashCd = Math.max(0, player.slashCd - dt);
+  player.invT = Math.max(0, player.invT - dt);
+  shake = Math.max(0, shake - dt * 26);
+
+  // 江澈跟隨（在秦楓身後，帶一點漂浮感）
+  jiang.bobT += dt * 3.2;
+  const tx = player.x - player.face * 84;
+  const ty = player.y + Math.sin(jiang.bobT) * 3;
+  jiang.x += (tx - jiang.x) * Math.min(1, dt * 4.2);
+  jiang.y += (ty - jiang.y) * Math.min(1, dt * 5.2);
+  jiang.face = player.face;
+
+  if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) { combo = 0; updateHud(); } }
+
+  spawnItemT -= dt;
+  if (spawnItemT <= 0) { spawnItem(); spawnItemT = 0.85 + Math.random() * 0.5; }
+  spawnShadowT -= dt;
+  if (spawnShadowT <= 0) {
+    spawnShadow();
+    spawnShadowT = Math.max(0.95, 2.1 - elapsed * 0.016) + Math.random() * 0.5;
+  }
+
+  const pcx = player.x, pcy = player.y - 48;
+  items = items.filter(it => {
+    it.t += dt; it.life -= dt;
+    if (it.life <= 0) return false;
+    const d = Math.hypot(it.x - pcx, it.y - pcy);
+    const dj = Math.hypot(it.x - jiang.x, it.y - (jiang.y - 48));
+    if (d < 52 || dj < 46) {
+      bumpCombo();
+      const bonus = Math.min(combo, 12);
+      if (it.kind === "cake") {
+        addScore(50 + bonus, it.x, it.y - 24, "+50 桂花糕");
+        burst(it.x, it.y, "#f2c14e", 18); beep(880, 0.14, "triangle", 0.06); say("cake");
+      } else {
+        addScore(10 + bonus, it.x, it.y - 24, "+" + (10 + bonus));
+        burst(it.x, it.y, "#d4af37", 12); beep(1180, 0.09, "sine", 0.045);
+        if (Math.random() < 0.22) say("token");
+      }
+      return false;
+    }
+    return true;
+  });
+
+  shadows = shadows.filter(s => {
+    s.x += s.vx * dt;
+    s.y += Math.sin(elapsed * 3 + s.phase) * 34 * dt;
+    if (s.x < -60 || s.x > W + 60) return false;
+    if (player.invT <= 0 && Math.hypot(s.x - pcx, s.y - pcy) < 46) {
+      lives -= 1; combo = 0; comboTimer = 0; player.invT = 1.8; shake = 9;
+      burst(pcx, pcy, "#b9a7ff", 20);
+      beep(190, 0.22, "sawtooth", 0.06);
+      say("hurt"); updateHud();
+      if (lives <= 0) endGame();
+      return false;
+    }
+    return true;
+  });
+
+  particles = particles.filter(p => {
+    p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt;
+    return p.t > 0;
+  });
+  floaters = floaters.filter(f => { f.t -= dt; f.y -= 42 * dt; return f.t > 0; });
+
+  if (dialogue) { dialogue.t -= dt; if (dialogue.t <= 0) nextLine(); }
+  updateHud();
+}
+
+/* ---------- 繪圖 ---------- */
+function cloudTrim(x, y, w, color) {
+  ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.beginPath();
+  const n = Math.max(2, Math.floor(w / 18));
+  for (let i = 0; i < n; i++) {
+    const cx = x + (i + 0.5) * (w / n);
+    ctx.arc(cx, y, 6.5, Math.PI * 0.95, Math.PI * 2.05);
+  }
+  ctx.stroke();
+}
+
+function drawCharacter(x, y, face, type, walkT, slashT, invT) {
+  const isQin = type === "qin";
+  const robe   = isQin ? "#17181c" : "#faf7f0";
+  const robeDk = isQin ? "#23242c" : "#efe6d4";
+  const fur    = isQin ? "#26272f" : "#fdfaf3";
+  const cheek  = isQin ? "#f5f2ea" : "#f3ead8";
+  const gold   = "#c9a227", bright = "#d4af37";
+  const bob = Math.abs(Math.sin(walkT)) * 3;
+
+  ctx.save();
+  ctx.translate(x, y - bob);
+  ctx.scale(face, 1);
+  if (invT > 0 && Math.floor(invT * 12) % 2 === 0) ctx.globalAlpha = 0.35;
+
+  // 尾巴（每人一條）：秦楓黑尾白尖，江澈白尾金尖
+  ctx.lineCap = "round";
+  ctx.strokeStyle = isQin ? "#1d1e25" : "#f7f1e2";
+  ctx.lineWidth = isQin ? 15 : 19;
+  ctx.beginPath(); ctx.moveTo(-14, -34);
+  ctx.quadraticCurveTo(-52, -30, -58, -72); ctx.stroke();
+  ctx.strokeStyle = isQin ? "#f5f2ea" : bright;
+  ctx.lineWidth = isQin ? 13 : 16;
+  ctx.beginPath(); ctx.moveTo(-57, -62);
+  ctx.quadraticCurveTo(-59, -72, -56, -82); ctx.stroke();
+
+  // 長袍
+  ctx.fillStyle = robe;
+  ctx.beginPath();
+  ctx.moveTo(-17, -78); ctx.lineTo(17, -78);
+  ctx.lineTo(27, -4); ctx.quadraticCurveTo(0, 3, -27, -4);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = robeDk;
+  ctx.beginPath();
+  ctx.moveTo(0, -78); ctx.lineTo(17, -78); ctx.lineTo(27, -4);
+  ctx.quadraticCurveTo(12, 1, 0, 0); ctx.closePath(); ctx.fill();
+  // 領口與腰帶
+  ctx.strokeStyle = gold; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-11, -78); ctx.lineTo(0, -60); ctx.lineTo(11, -78); ctx.stroke();
+  ctx.fillStyle = gold; ctx.fillRect(-19, -44, 38, 6);
+  ctx.fillStyle = bright; ctx.beginPath(); ctx.arc(0, -41, 4.5, 0, Math.PI * 2); ctx.fill();
+  // 下擺金色雲紋邊
+  cloudTrim(-24, -13, 48, gold);
+  ctx.strokeStyle = gold; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(-26, -6); ctx.quadraticCurveTo(0, 1, 26, -6); ctx.stroke();
+
+  // 手臂／袖子
+  ctx.fillStyle = robe;
+  ctx.beginPath(); ctx.ellipse(-20, -56, 8, 17, 0.35, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(21, -56, 8, 17, -0.35, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = gold; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(-24, -42, 6, 0.2, Math.PI * 1.1); ctx.stroke();
+  ctx.beginPath(); ctx.arc(25, -42, 6, 0, Math.PI * 0.9); ctx.stroke();
+
+  // 秦楓的刀 / 江澈的金扇
+  if (isQin) {
+    ctx.save();
+    ctx.translate(25, -44);
+    ctx.rotate(slashT > 0 ? -1.9 + (0.2 - slashT) * 9 : 0.75);
+    ctx.fillStyle = "#3a2c12"; ctx.fillRect(-3, -4, 6, 15);           // 刀柄
+    ctx.fillStyle = bright; ctx.fillRect(-7, -7, 14, 4);              // 護手
+    const grad = ctx.createLinearGradient(0, -52, 0, -7);
+    grad.addColorStop(0, "#ffffff"); grad.addColorStop(1, "#b9c2d6");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.moveTo(-3.4, -7); ctx.lineTo(3.4, -7);
+    ctx.lineTo(1.6, -50); ctx.lineTo(0, -56); ctx.lineTo(-1.6, -50);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+    if (slashT > 0) {                                                 // 刀光
+      ctx.save();
+      ctx.globalAlpha = slashT / 0.2 * 0.85;
+      ctx.strokeStyle = bright; ctx.lineWidth = 7; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(18, -52, 72, -1.25, 0.55); ctx.stroke();
+      ctx.strokeStyle = "#fff6d8"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(18, -52, 80, -1.05, 0.35); ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    ctx.save();
+    ctx.translate(26, -46); ctx.rotate(-0.5);
+    ctx.fillStyle = "#e0be5a";
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 27, -Math.PI * 0.92, -Math.PI * 0.08); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = gold; ctx.lineWidth = 1.6;
+    for (let i = 0; i <= 4; i++) {
+      const a = -Math.PI * 0.92 + i * Math.PI * 0.21;
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * 27, Math.sin(a) * 27); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 頭部
+  const hy = -102;
+  // 耳朵：狼耳較短、狐耳較長
+  const earH = isQin ? 30 : 42, earW = isQin ? 15 : 14;
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = fur;
+    ctx.beginPath();
+    ctx.moveTo(s * 20 - earW / 2, hy - 14);
+    ctx.lineTo(s * 24, hy - 14 - earH);
+    ctx.lineTo(s * 20 + earW / 2, hy - 14);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = isQin ? "#4a4c58" : "#e8d9b8";
+    ctx.beginPath();
+    ctx.moveTo(s * 20 - earW / 4, hy - 17);
+    ctx.lineTo(s * 23, hy - 14 - earH * 0.68);
+    ctx.lineTo(s * 20 + earW / 4, hy - 17);
+    ctx.closePath(); ctx.fill();
+  }
+  if (isQin) { // 秦楓一耳金耳尖
+    ctx.fillStyle = bright;
+    ctx.beginPath(); ctx.moveTo(17, hy - 36); ctx.lineTo(24, hy - 44); ctx.lineTo(27, hy - 32);
+    ctx.closePath(); ctx.fill();
+  }
+  // 臉
+  ctx.fillStyle = fur;
+  ctx.beginPath(); ctx.ellipse(0, hy, 27, 25, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = cheek;
+  ctx.beginPath(); ctx.ellipse(7, hy + 11, 17, 13, 0, 0, Math.PI * 2); ctx.fill();
+  // 額前挑染（秦楓白挑染、江澈金挑染）
+  ctx.fillStyle = isQin ? "#f5f2ea" : "#e0be5a";
+  ctx.beginPath();
+  ctx.moveTo(-6, hy - 25); ctx.quadraticCurveTo(4, hy - 30, 9, hy - 20);
+  ctx.quadraticCurveTo(2, hy - 15, -3, hy - 18); ctx.closePath(); ctx.fill();
+  // 金色彎月印記
+  ctx.strokeStyle = bright; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(isQin ? -15 : 15, hy - 9, 6, Math.PI * 0.35, Math.PI * 1.55); ctx.stroke();
+  // 眼睛與鼻子
+  ctx.fillStyle = isQin ? "#d4af37" : "#9a7418";
+  ctx.beginPath(); ctx.ellipse(11, hy - 1, 3.4, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-8, hy - 1, 3, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#17181c";
+  ctx.beginPath(); ctx.ellipse(21, hy + 9, 4.6, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(23,24,28,.55)"; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(21, hy + 13); ctx.quadraticCurveTo(16, hy + 17, 11, hy + 15); ctx.stroke();
+
+  ctx.restore();
+
+  // 名字
+  ctx.save();
+  ctx.font = "700 14px 'PingFang TC','Microsoft JhengHei',sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(7,8,18,.55)";
+  const label = isQin ? "秦楓" : "江澈";
+  const tw = ctx.measureText(label).width + 16;
+  ctx.beginPath(); ctx.roundRect(x - tw / 2, y - 152 - bob, tw, 22, 11); ctx.fill();
+  ctx.fillStyle = isQin ? "#f5f2ea" : "#e0be5a";
+  ctx.fillText(label, x, y - 137 - bob);
+  ctx.restore();
+}
+
+function drawBubble(x, y, text) {
+  ctx.save();
+  ctx.font = "600 15px 'PingFang TC','Microsoft JhengHei',sans-serif";
+  const tw = ctx.measureText(text).width + 24;
+  const bx = Math.max(8, Math.min(W - tw - 8, x - tw / 2)), by = Math.max(10, y - 196);
+  ctx.fillStyle = "rgba(250,247,240,.96)";
+  ctx.strokeStyle = "#c9a227"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(bx, by, tw, 34, 12); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 7, by + 33); ctx.lineTo(x + 7, by + 33); ctx.lineTo(x, by + 45);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#23242c"; ctx.textAlign = "center";
+  ctx.fillText(text, bx + tw / 2, by + 22);
+  ctx.restore();
+}
+
+function drawItem(it) {
+  const bobY = Math.sin(it.t * 3.4) * 5;
+  ctx.save(); ctx.translate(it.x, it.y + bobY);
+  if (it.life < 1.6 && Math.floor(it.life * 8) % 2 === 0) ctx.globalAlpha = 0.35;
+  if (it.kind === "token") {
+    const g = ctx.createRadialGradient(-5, -6, 2, 0, 0, 19);
+    g.addColorStop(0, "#ffe9a3"); g.addColorStop(0.65, "#d4af37"); g.addColorStop(1, "#9a7418");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#7c5c10"; ctx.lineWidth = 2; ctx.stroke();
+    cloudTrim(-11, 3, 22, "#7c5c10");
+    ctx.fillStyle = "#7c5c10"; ctx.font = "800 13px serif"; ctx.textAlign = "center";
+    ctx.fillText("雲", 0, -3);
+  } else {
+    ctx.fillStyle = "#f7e7bd";
+    ctx.beginPath(); ctx.roundRect(-19, -13, 38, 26, 7); ctx.fill();
+    ctx.strokeStyle = "#c9a227"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#e0be5a";
+    for (const [dx, dy] of [[-9, -4], [2, 3], [10, -6], [-2, -8], [8, 6]]) {
+      ctx.beginPath(); ctx.arc(dx, dy, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("🌼", 0, -18);
+  }
+  ctx.restore();
+}
+
+function drawShadow(s) {
+  ctx.save(); ctx.translate(s.x, s.y);
+  const pulse = 1 + Math.sin(elapsed * 6 + s.phase) * 0.08;
+  ctx.scale(pulse, pulse);
+  const g = ctx.createRadialGradient(0, 0, 3, 0, 0, 26);
+  g.addColorStop(0, "rgba(70,52,140,.95)");
+  g.addColorStop(0.7, "rgba(38,28,86,.92)");
+  g.addColorStop(1, "rgba(20,16,48,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#241b4d";
+  ctx.beginPath(); ctx.roundRect(-11, -16, 22, 32, 4); ctx.fill();
+  ctx.strokeStyle = "#8f7bff"; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.fillStyle = "#cfc4ff"; ctx.font = "800 15px serif"; ctx.textAlign = "center";
+  ctx.fillText("影", 0, 6);
+  ctx.restore();
+}
+
+function draw() {
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+  // 夜空
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#131736"); sky.addColorStop(0.55, "#1d2148"); sky.addColorStop(1, "#2c2a4a");
+  ctx.fillStyle = sky; ctx.fillRect(-12, -12, W + 24, H + 24);
+
+  for (const st of stars) {
+    ctx.globalAlpha = 0.45 + 0.4 * Math.sin(elapsed * 2 + st.tw);
+    ctx.fillStyle = "#f5f2ea";
+    ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 月亮
+  const mg = ctx.createRadialGradient(822, 92, 10, 822, 92, 95);
+  mg.addColorStop(0, "rgba(245,242,234,.5)"); mg.addColorStop(1, "rgba(245,242,234,0)");
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(822, 92, 95, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#f5f2ea"; ctx.beginPath(); ctx.arc(822, 92, 42, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(201,162,39,.25)";
+  ctx.beginPath(); ctx.arc(806, 80, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(836, 104, 6, 0, Math.PI * 2); ctx.fill();
+
+  // 遠山
+  ctx.fillStyle = "#232650";
+  ctx.beginPath(); ctx.moveTo(0, 430);
+  ctx.lineTo(150, 300); ctx.lineTo(300, 405); ctx.lineTo(470, 285);
+  ctx.lineTo(640, 410); ctx.lineTo(790, 315); ctx.lineTo(960, 425);
+  ctx.lineTo(960, 540); ctx.lineTo(0, 540); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#1a1e40";
+  ctx.beginPath(); ctx.moveTo(0, 472);
+  ctx.lineTo(210, 372); ctx.lineTo(430, 462); ctx.lineTo(660, 368);
+  ctx.lineTo(960, 468); ctx.lineTo(960, 540); ctx.lineTo(0, 540);
+  ctx.closePath(); ctx.fill();
+
+  // 竹林剪影
+  ctx.strokeStyle = "rgba(24,44,40,.9)"; ctx.lineCap = "round";
+  for (const bx of [26, 52, 84, 884, 916, 944]) {
+    ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(bx, GROUND + 8);
+    ctx.quadraticCurveTo(bx + 8, 330, bx - 4, 210); ctx.stroke();
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      const ly = 250 + i * 48;
+      ctx.beginPath(); ctx.moveTo(bx, ly);
+      ctx.quadraticCurveTo(bx + (bx < 480 ? 30 : -30), ly - 12, bx + (bx < 480 ? 46 : -46), ly + 4);
+      ctx.stroke();
+    }
+  }
+
+  // 平台
+  for (const p of platforms) {
+    ctx.fillStyle = "#3a2c1c";
+    ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, 15, 7); ctx.fill();
+    ctx.fillStyle = "#5a4326";
+    ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, 7, 4); ctx.fill();
+    cloudTrim(p.x + 10, p.y + 12, p.w - 20, "rgba(212,175,55,.75)");
+  }
+
+  // 地面
+  const gg = ctx.createLinearGradient(0, GROUND, 0, H);
+  gg.addColorStop(0, "#2e3358"); gg.addColorStop(1, "#141830");
+  ctx.fillStyle = gg; ctx.fillRect(-12, GROUND, W + 24, H - GROUND + 12);
+  ctx.strokeStyle = "#c9a227"; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(W, GROUND); ctx.stroke();
+  cloudTrim(16, GROUND + 26, W - 32, "rgba(212,175,55,.4)");
+
+  for (const it of items) drawItem(it);
+  for (const s of shadows) drawShadow(s);
+
+  // 先畫江澈，再畫秦楓
+  drawCharacter(jiang.x, jiang.y, jiang.face, "jiang", jiang.bobT * 2.4, 0, 0);
+  drawCharacter(player.x, player.y, player.face, "qin", player.walkT, player.slashT, player.invT);
+
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.t / 0.55);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.font = "800 17px 'PingFang TC','Microsoft JhengHei',sans-serif";
+  ctx.textAlign = "center";
+  for (const f of floaters) {
+    ctx.globalAlpha = Math.max(0, f.t);
+    ctx.fillStyle = "#ffe9a3";
+    ctx.strokeStyle = "rgba(23,24,28,.7)"; ctx.lineWidth = 3;
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+
+  if (dialogue) {
+    const c = dialogue.who === "qin" ? player : jiang;
+    drawBubble(c.x, c.y, dialogue.text);
+  }
+  ctx.restore();
+}
+
+/* ---------- 主迴圈 ---------- */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  if (state === "playing") update(dt);
+  else {
+    elapsed += dt;
+    jiang.bobT += dt * 3.2;
+    jiang.y = GROUND + Math.sin(jiang.bobT) * 3;
+    particles = particles.filter(p => { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; return p.t > 0; });
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+reset();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
